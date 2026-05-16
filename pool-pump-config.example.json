@@ -1,0 +1,7 @@
+{
+  "tuya_access_id": "YOUR_ACCESS_ID",
+  "tuya_access_secret": "YOUR_ACCESS_SECRET",
+  "tuya_device_id": "YOUR_DEVICE_ID",
+  "tuya_project_id": "YOUR_PROJECT_ID",
+  "tuya_region": "eu"
+}

@@ -13,10 +13,9 @@ allowed-tools: Bash, Read, Write, Edit, mcp__playwright__browser_navigate, mcp__
 
 **Goal:** Run the requested pool pump command (status / on / off / temp) via the Tuya cloud API. Handle the one-time app-account linking automatically if not yet done.
 
-Script: `~/Documents/claude/pool_pump.py`
-Credentials: already embedded in the script.
-Device ID: `26474800483fda40704a`
-Tuya project: Pool Pump — Central Europe Data Center
+Script: `~/.claude/skills/pool-pump/pool_pump.py`
+Config: `~/.config/pool-pump/config.json`
+Tuya project: Central Europe Data Center
 
 ---
 
@@ -38,7 +37,7 @@ If no argument given, default to `status`.
 ## Step 2 — Run the command
 
 ```bash
-python3 ~/Documents/claude/pool_pump.py <command>
+python3 ~/.claude/skills/pool-pump/pool_pump.py <command>
 ```
 
 Capture stdout and stderr. Suppress the `CryptographyDeprecationWarning` line (Python 3.7 noise, not an error).
@@ -59,10 +58,15 @@ This only runs if Step 3 detected a 1106 permission error.
 
 Load via ToolSearch: `select:mcp__playwright__browser_navigate,mcp__playwright__browser_evaluate,mcp__playwright__browser_take_screenshot`
 
-### 4b — Navigate to Devices tab
+### 4b — Read project ID from config
 
+```bash
+cat ~/.config/pool-pump/config.json
 ```
-navigate: https://eu.platform.tuya.com/cloud/basic?id=p1778943848505yk5gqr&toptab=related&region=EU&deviceTab=4
+
+Use the `tuya_project_id` and `tuya_region` values. Navigate to:
+```
+https://{tuya_region}.platform.tuya.com/cloud/basic?id={tuya_project_id}&toptab=related&region={REGION_UPPER}&deviceTab=4
 ```
 
 If not logged in, tell the user: *"The Tuya developer portal needs a login. Open platform.tuya.com in a browser and log in, then say 'retry'."*
@@ -73,9 +77,11 @@ Click "Add App Account" button, then click "Tuya App Account Authorization" from
 
 ```javascript
 // Click Add App Account
-document.querySelectorAll('button').find(b => b.innerText.includes('Add')).click()
+Array.from(document.querySelectorAll('button')).find(b => b.innerText.includes('Add')).click()
+```
 
-// Wait ~500ms, then click the menu item
+```javascript
+// Click menu item (run ~500ms after above)
 const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_ELEMENT);
 let node;
 while (node = walker.nextNode()) {
@@ -87,23 +93,23 @@ while (node = walker.nextNode()) {
 
 ### 4d — Extract and send QR code
 
-Extract the canvas QR code as a PNG and send it to Telegram (chat_id 8705108855) with instructions:
+Extract the canvas QR, save as PNG, and send to Telegram with instructions:
 
+```javascript
+document.querySelector('canvas').toDataURL('image/png')
+```
+
+Tell the user (via Telegram if available, otherwise Claude Code output):
 > "Scan this QR within 60 seconds:
 > 1. Open InverterLife app → Me tab → tap the scan icon (top right)
 > 2. Scan this code
-> If InverterLife has no scan icon, try the SmartLife app with the same login."
+> If InverterLife has no scan icon, try the SmartLife app with the same Tuya login."
 
-Wait for the user to confirm they've scanned it (via Telegram reply or Claude Code message).
+Wait for the user to confirm the scan.
 
 ### 4e — Verify and retry
 
-After confirmation, re-run:
-```bash
-python3 ~/Documents/claude/pool_pump.py status
-```
-
-If still 1106, tell the user the scan didn't register and ask them to try again. If successful, continue to Step 5.
+After confirmation, re-run the original command. If still 1106, tell the user the scan didn't register and ask them to try again. If successful, continue to Step 5.
 
 ---
 
@@ -114,12 +120,12 @@ Parse the output and present it clearly:
 **For `status`:**
 ```
 🏊 Pool Heat Pump
-Power: ON / OFF
+Power:     ON / OFF
 Water in:  XX°C
 Water out: XX°C
 Target:    XX°C
 Ambient:   XX°C
-Mode: [mode if available]
+Mode:      [mode if available]
 ```
 
 **For `temp`:**
@@ -141,7 +147,6 @@ If any DP codes come back with unexpected names, show them under "Raw readings:"
 
 ## Notes
 
-- The script uses tinytuya Cloud API (Python 3.7, EU region).
-- Known DP codes for this device type: `switch`, `inlet_water_temp`, `outlet_water_temp`, `temp_set`, `air_temp`, `mode`. If the device uses different codes they'll appear in the raw output.
-- The pool pump model is a Peraqua InverterLife heat pump (Tuya-based).
-- Credentials are stored directly in `~/Documents/claude/pool_pump.py` — do not print them in output.
+- Script uses tinytuya Cloud API, EU region.
+- Known DP codes for this device type: `switch`, `inlet_water_temp`, `outlet_water_temp`, `temp_set`, `air_temp`, `mode`. If the device uses different codes they will appear in raw output.
+- Never print credentials from config in output.
